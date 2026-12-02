@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wikipedia Speedrun Agent</title>
+<style>
+  :root {
+    --text: #202122; --subtle: #54595d; --placeholder: #72777d;
+    --border: #a2a9b1; --border-subtle: #c8ccd1; --line: #eaecf0;
+    --bg-subtle: #f8f9fa; --bg-hover: #eaecf0;
+    --blue: #36c; --blue-hover: #3056a9; --blue-bg: #eaf3ff;
+    --green: #177860; --green-bg: #dff2eb; --green-line: #14866d;
+    --yellow-bg: #fef6e7; --yellow-line: #ab7f2a; --hl: #fc3;
+    --red: #bf3c2c; --red-bg: #ffe9e5;
+    --serif: "Linux Libertine", "Georgia", "Times", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Lato, "Helvetica Neue", Arial, sans-serif;
+    --side-w: 380px; --head-h: 58px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { font: 14px/1.5 var(--sans); color: var(--text); background: #fff; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-rows: var(--head-h) minmax(0, 1fr); height: 100vh; }
+
+  /* ---------- header ---------- */
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; padding: 0 22px; border-bottom: 1px solid var(--border-subtle); background: #fff; }
+  .brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .brand b { font: 400 23px/1 var(--serif); letter-spacing: .01em; }
+  .brand span { font-size: 12.5px; color: var(--subtle); }
+  .url { flex: 1; max-width: 620px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 2px; padding: 6px 10px; font-size: 13.5px; color: var(--placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .url svg { flex: none; }
+  .url b { color: var(--text); font-weight: 400; }
+  .top a.race { margin-left: auto; color: var(--blue); text-decoration: none; font-size: 14px; }
+  .top a.race:hover { text-decoration: underline; }
+
+  /* ---------- article ---------- */
+  .browser { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .viewport { flex: 1; min-height: 0; overflow-y: auto; background: #fff; position: relative; }
+  .article { max-width: 960px; margin: 0 auto; padding: 22px 40px 120px; font: 15px/1.6 var(--sans); transition: opacity .2s; }
+  .article.loading { opacity: .3; }
+  .article h1 { font: 400 29px/1.3 var(--serif); border-bottom: 1px solid var(--border); margin: 0 0 3px; padding-bottom: 3px; }
+  .article .from { color: var(--subtle); font-size: 13px; margin-bottom: 16px; }
+  .article h2 { font: 400 23px/1.3 var(--serif); border-bottom: 1px solid var(--border); margin: 26px 0 8px; padding-bottom: 3px; }
+  .article h3 { font-size: 16.5px; margin: 18px 0 6px; }
+  .article a { color: var(--blue); text-decoration: none; transition: background .3s, box-shadow .3s; }
+  .article a:hover { text-decoration: underline; }
+  .article p { margin: 7px 0 10px; }
+  .article img { max-width: 100%; height: auto; }
+  .article .infobox, .article table.infobox { float: right; clear: right; width: 290px; margin: 0 0 14px 20px; border: 1px solid var(--border); background: var(--bg-subtle); font-size: 12.5px; line-height: 1.4; padding: 3px; border-spacing: 3px; }
+  .article .infobox th, .article .infobox td { vertical-align: top; text-align: left; padding: 2px 4px; }
+  .article figure, .article .thumb { float: right; clear: right; margin: 4px 0 14px 20px; max-width: 250px; border: 1px solid var(--border-subtle); padding: 3px; background: var(--bg-subtle); }
+  .article figure img { display: block; }
+  .article figcaption, .article .thumbcaption { font-size: 12px; line-height: 1.4; padding: 4px 2px 2px; }
+  .article table.wikitable { border-collapse: collapse; margin: 10px 0; font-size: 13px; background: var(--bg-subtle); }
+  .article table.wikitable th, .article table.wikitable td { border: 1px solid var(--border); padding: 4px 8px; }
+  .article .hatnote { font-style: italic; padding-left: 1.6em; color: #3a3f45; margin-bottom: 8px; }
+  .article sup.reference { font-size: 10px; }
+  .article .reflist, .article .references { font-size: 12.5px; }
+  .article .navbox { font-size: 12px; border: 1px solid var(--border); margin: 12px 0; width: 100%; }
+  .article .ambox, .article .shortdescription, .article .mw-empty-elt, .article .metadata,
+  .article .mw-editsection, .article .sistersitebox, .article .navbar { display: none; }
+  .article ul, .article ol { padding-left: 24px; }
+  .article::after { content: ""; display: block; clear: both; }
+  .article .error { color: var(--red); padding: 40px 0; }
+
+  /* links the agent is looking at */
+  .article a.ag-cand { background: var(--blue-bg); box-shadow: 0 0 0 2px var(--blue-bg); }
+  .article a.ag-cand.ag-to { background: var(--green-bg); box-shadow: 0 0 0 2px var(--green-bg); }
+  .article a.ag-pick { background: var(--hl) !important; color: var(--text) !important; box-shadow: 0 0 0 3px var(--hl) !important; }
+  .article a.ag-pressed { opacity: .7; }
+
+  #cursor { position: fixed; left: -300px; top: -300px; z-index: 50; pointer-events: none; transition: left .75s cubic-bezier(.4,.1,.2,1), top .75s cubic-bezier(.4,.1,.2,1); }
+  #cursor .tagline { position: absolute; left: 20px; top: 20px; background: var(--text); color: #fff; font: 600 11px/1 var(--sans); padding: 4px 6px; border-radius: 2px; white-space: nowrap; }
+  .ripple { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--yellow-line); z-index: 49; pointer-events: none; animation: ripple .55s ease-out forwards; }
+  @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+  .toast { position: fixed; left: calc((100vw - var(--side-w)) / 2); top: calc(var(--head-h) + 14px); transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: 2px; font-size: 13px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 70%; }
+  .toast.show { opacity: 1; }
+  .win { position: fixed; top: var(--head-h); left: 0; right: var(--side-w); bottom: 0; pointer-events: none; z-index: 40; display: grid; place-items: center; }
+  .win div { background: #fff; color: var(--text); border: 1px solid var(--green-line); border-radius: 2px; padding: 20px 28px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.12); font: 400 24px/1.3 var(--serif); }
+  .win div::before { content: "\2713"; display: block; color: var(--green); font: 700 22px/1 var(--sans); margin-bottom: 6px; }
+  .win small { display: block; color: var(--subtle); font: 13.5px/1.5 var(--sans); margin-top: 6px; }
+
+  /* ---------- side panel ---------- */
+  .side { grid-column: 2; grid-row: 2; border-left: 1px solid var(--border-subtle); background: #fff; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .side-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .sec h3 { margin: 0 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border-subtle); font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .sec h3 em { font-style: normal; font-weight: 400; color: var(--subtle); font-size: 12px; }
+
+  .form { display: grid; gap: 8px; }
+  .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .field input[type=text] { width: 100%; border: 1px solid var(--border); border-radius: 2px; padding: 6px 8px; font: 14px var(--sans); color: var(--text); outline: none; background: #fff; }
+  .field input[type=text]:focus { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+  .hint { font-size: 12.5px; color: var(--subtle); margin-top: 3px; }
+  .targets { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+  .targets button { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; font: 13px var(--sans); }
+  .targets button:hover { text-decoration: underline; }
+  .opts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .seg { display: inline-flex; }
+  .seg button { border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text); padding: 4px 10px; font: 13px var(--sans); cursor: pointer; }
+  .seg button:first-child { border-radius: 2px 0 0 2px; }
+  .seg button:last-child { border-radius: 0 2px 2px 0; border-left: 0; }
+  .seg button.on { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .seg button.on + button { border-left: 0; }
+  .opts label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .go { border: 1px solid var(--blue); background: var(--blue); color: #fff; border-radius: 2px; padding: 7px 12px; font: 700 14px var(--sans); cursor: pointer; }
+  .go:hover { background: var(--blue-hover); }
+  .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .shuffle { border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text); border-radius: 2px; padding: 7px 12px; font: 14px var(--sans); cursor: pointer; }
+  .shuffle:hover { background: var(--line); }
+  .shuffle:disabled { opacity: .5; cursor: default; }
+  .go.stop { background: var(--bg-subtle); color: var(--text); border-color: var(--border); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border-subtle); border-radius: 2px; }
+  .stat { padding: 7px 9px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font: 400 21px/1.2 var(--serif); }
+  .stat span { font-size: 12px; color: var(--subtle); }
+
+  .status { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--subtle); margin-top: -6px; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); flex: none; }
+  .status.live .dot { background: var(--blue); animation: blink 1.1s infinite; }
+  .status.ok .dot { background: var(--green); }
+  .status.bad .dot { background: var(--red); }
+  .status b { color: var(--text); }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .plan { display: none; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--subtle); margin-top: -8px; }
+  .plan.show { display: flex; }
+  .wp { color: var(--text); border-bottom: 1px dashed var(--border); padding: 0 1px; }
+  .wp.hit { border-bottom: 2px solid var(--yellow-line); background: var(--yellow-bg); }
+
+  .cand { display: grid; grid-template-columns: 1fr 54px; gap: 10px; align-items: center; padding: 3px 0; font-size: 13.5px; }
+  .cand .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--blue); }
+  .meter { height: 4px; background: var(--line); }
+  .meter i { display: block; height: 100%; background: var(--blue); }
+  .cand.picked .name { color: var(--text); font-weight: 700; background: var(--hl); padding: 0 3px; }
+  .badge { font-size: 11px; padding: 0 4px; border-radius: 2px; margin-left: 6px; }
+  .badge.t { background: var(--green-bg); color: var(--green); }
+  .badge.w { background: var(--yellow-bg); color: var(--yellow-line); }
+  .thinking { color: var(--subtle); font-size: 13px; font-style: italic; margin-top: 4px; }
+  .thinking::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  .pick { display: none; }
+  .pick.show { display: block; }
+  .pick .what { font-size: 14px; }
+  .pick .what b { background: var(--hl); padding: 0 3px; font-weight: 700; }
+  .pick .why { margin-top: 3px; color: var(--subtle); font-size: 13.5px; min-height: 18px; }
+
+  .timeline { margin: 0; padding: 0 0 0 4px; list-style: none; counter-reset: none; }
+  .timeline li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 3px 0; }
+  .timeline .n { color: var(--subtle); font-size: 13px; text-align: right; padding-right: 4px; }
+  .timeline .t { font-size: 14px; color: var(--blue); }
+  .timeline.review li[data-page] { cursor: pointer; border-radius: 2px; }
+  .timeline.review li[data-page]:hover .t { text-decoration: underline; }
+  .timeline li.viewing { background: var(--bg-subtle); box-shadow: 0 0 0 4px var(--bg-subtle); }
+  .timeline .clk { font-size: 12.5px; color: var(--text); }
+  .timeline .clk b { background: var(--hl); font-weight: 600; padding: 0 3px; }
+  .review-note { display: none; font-size: 12.5px; color: var(--subtle); margin: -4px 0 6px; }
+  .timeline.review + .review-note, .review-note.show { display: block; }
+  .reviewbar { display: none; position: fixed; bottom: 18px; left: calc((100vw - var(--side-w)) / 2); transform: translateX(-50%); z-index: 45; background: #fff; border: 1px solid var(--border); border-radius: 2px; box-shadow: 0 2px 10px rgba(0,0,0,.1); padding: 7px 12px; font-size: 13.5px; white-space: nowrap; max-width: 75%; overflow: hidden; text-overflow: ellipsis; }
+  .reviewbar.show { display: block; }
+  .reviewbar b { background: var(--hl); padding: 0 3px; font-weight: 600; }
+  .reviewbar button { margin-left: 10px; background: none; border: 0; color: var(--blue); cursor: pointer; font: 13px var(--sans); }
+  .timeline .r { font-size: 12.5px; color: var(--subtle); }
+  .timeline .t.empty { color: var(--subtle); }
+  .timeline li.goal .t { color: var(--green); font-weight: 700; }
+  .timeline li.goal .n::after { content: ""; }
+  .timeline li.way .t::after { content: "waypoint"; font-size: 11px; color: var(--yellow-line); background: var(--yellow-bg); padding: 0 4px; border-radius: 2px; margin-left: 6px; }
+  .timeline li.dead .t { text-decoration: line-through; color: var(--red); }
+  .empty { color: var(--subtle); font-size: 13px; }
+
+  .banner { display: none; border: 1px solid; border-radius: 2px; padding: 9px 12px; font-size: 14px; font-weight: 700; }
+  .banner.show { display: block; }
+  .banner.ok { background: var(--green-bg); border-color: var(--green-line); color: var(--text); }
+  .banner.ok::before { content: "\2713  "; color: var(--green); }
+  .banner.bad { background: var(--red-bg); border-color: var(--red); color: var(--text); }
+  .banner small { display: block; font-weight: 400; color: var(--subtle); margin-top: 2px; font-size: 12.5px; }
+  .opt { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--blue); padding: 5px 0; cursor: pointer; font: 14px var(--sans); }
+  .opt:hover { text-decoration: underline; }
+  @media (max-width: 1000px) { :root { --side-w: 320px; } .article { padding: 18px 22px 100px; } .brand span { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>WikiSpeedrun</b><span>An agent that plays the Wikipedia Game</span></div>
+    <div class="url" id="urlbox"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="8" cy="8" r="6" fill="none" stroke="#72777d" stroke-width="2"/><path d="M12.5 12.5 L18 18" stroke="#72777d" stroke-width="2"/></svg><span id="url">en.wikipedia.org/wiki/<b>Cheesesteak</b></span></div>
+    <a class="race" href="/dashboard" target="_blank">Race view</a>
+  </header>
+
+  <section class="browser">
+    <div class="viewport" id="viewport">
+      <article class="article" id="article"></article>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="side-body">
+      <div class="sec">
+        <h3>Speedrun</h3>
+        <div class="form">
+          <div class="field"><label for="from">Start article</label><input id="from" type="text" value="Cheesesteak">
+            <div class="hint">Or click any link in the article to start from there.</div></div>
+          <div class="field"><label for="to">Target article</label><input id="to" type="text" value="Albert Einstein"></div>
+          <div class="targets" id="targets"></div>
+          <div class="opts">
+            <div class="seg" id="agent"><button data-a="llm" class="on">Gemini</button><button data-a="baseline">Baseline</button></div>
+            <label><input type="checkbox" id="plan" checked> Plan waypoints</label>
+          </div>
+          <div class="actions"><button class="go" id="go">Start speedrun</button><button class="shuffle" id="shuffle" title="Load a random start and target">Shuffle</button></div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="s-clicks">0</b><span>clicks</span></div>
+        <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
+        <div class="stat"><b id="s-back">0</b><span>backtracks</span></div>
+        <div class="stat"><b id="s-time">0.0s</b><span>time</span></div>
+      </div>
+      <div class="status" id="status"><span class="dot"></span><span id="status-text">Pick a target and start.</span></div>
+      <div class="plan" id="planrow"></div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="sec" id="cands-card">
+        <h3><span id="cands-title">Links being considered</span><em id="cands-meta"></em></h3>
+        <div id="cands"><div class="empty">The top-ranked links on each page are listed here and highlighted in the article. Green links lead straight to the target.</div></div>
+      </div>
+
+      <div class="sec pick" id="pick">
+        <h3>Decision</h3>
+        <div class="what" id="pick-what"></div>
+        <div class="why" id="pick-why"></div>
+      </div>
+
+      <div class="sec">
+        <h3>Path</h3>
+        <ol class="timeline" id="timeline"><li><div class="n"></div><div><div class="t empty">Not started</div></div></li></ol>
+        <div class="review-note" id="review-note">Click a page to see it, with the link the agent clicked highlighted.</div>
+      </div>
+    </div>
+  </aside>
+</div>
+<div id="cursor">
+  <svg width="22" height="26" viewBox="0 0 26 30"><path d="M3 2 L3 24 L9 18.5 L13.2 27.5 L17 25.8 L12.9 17 L21 17 Z" fill="#fff" stroke="#202122" stroke-width="2" stroke-linejoin="round"/></svg>
+  <div class="tagline">Agent</div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="reviewbar" id="reviewbar"></div>
+<div class="win" id="win" style="display:none"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const norm = t => { t = decodeURIComponent(String(t)).replace(/_/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+const TARGETS = ["Albert Einstein", "Moon", "Roman Empire", "World War II", "Black hole", "Paris", "Jazz"];
+const PAIRS = [
+  ["Cheesesteak", "Albert Einstein"], ["Taylor Swift", "Black hole"], ["Penguin", "Roman Empire"],
+  ["Sushi", "World War II"], ["LEGO", "Ancient Egypt"], ["Basketball", "William Shakespeare"],
+  ["Pizza", "Moon"], ["Coffee", "Quantum mechanics"], ["Harry Styles", "Photosynthesis"],
+  ["Inception", "Paris"], ["Volcano", "Jazz"], ["Chess", "Great Wall of China"],
+];
+
+let current = null, running = false, source = null, queue = [], playing = false;
+let agentKind = "llm", calls = 0, clicks = 0, backs = 0, t0 = 0, timer = null, plan = [], step = 0, finalEv = null;
+const pageCache = new Map();
+
+/* ---------- article viewer ---------- */
+async function fetchPage(title) {
+  if (pageCache.has(title)) return pageCache.get(title);
+  const r = await fetch("/api/page?title=" + encodeURIComponent(title));
+  const data = await r.json();
+  if (!r.ok || data.error) throw new Error(data.error || "could not load " + title);
+  pageCache.set(title, data); pageCache.set(data.title, data);
+  return data;
+}
+
+async function loadPage(title) {
+  const art = $("#article");
+  art.classList.add("loading");
+  let data;
+  try { data = await fetchPage(title); }
+  catch (e) {
+    art.innerHTML = `<h1>${esc(title)}</h1><div class="error">Could not load this article: ${esc(e.message)}</div>`;
+    art.classList.remove("loading"); current = title; return;
+  }
+  art.innerHTML = `<h1>${esc(data.title)}</h1><div class="from">From Wikipedia, the free encyclopedia</div>${data.html}`;
+  $("#viewport").style.scrollBehavior = "auto";
+  $("#viewport").scrollTop = 0;
+  $("#viewport").style.scrollBehavior = "";
+  $("#url").innerHTML = "en.wikipedia.org/wiki/<b>" + esc(data.title.replace(/ /g, "_")) + "</b>";
+  document.title = data.title + " | WikiSpeedrun";
+  current = data.title;
+  if (!running) $("#from").value = data.title;
+  requestAnimationFrame(() => art.classList.remove("loading"));
+}
+
+function articleLinks() {
+  return [...$("#article").querySelectorAll('a[href^="/wiki/"]')].filter(a => !/^\/wiki\/[^/]*:/.test(a.getAttribute("href")));
+}
+function linkTitle(a) { return norm(a.getAttribute("title") || a.getAttribute("href").slice(6).split("#")[0]); }
+function findLink(title) {
+  const want = norm(title);
+  const all = articleLinks().filter(a => linkTitle(a) === want);
+  const visible = all.filter(a => a.offsetParent !== null);
+  const body = visible.filter(a => !a.closest(".navbox, .reflist, .references, .infobox"));
+  return body[0] || visible[0] || null;
+}
+
+// Browsing: clicking a link before a run moves the viewer there.
+$("#article").addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  e.preventDefault();
+  if (running) return;
+  const href = a.getAttribute("href") || "";
+  if (href.startsWith("/wiki/") && !/^\/wiki\/[^/]*:/.test(href)) loadPage(linkTitle(a));
+  else if (/^https?:/.test(href)) window.open(href, "_blank", "noopener");
+});
+$("#from").addEventListener("keydown", e => { if (e.key === "Enter" && !running) loadPage($("#from").value.trim()); });
+$("#to").addEventListener("keydown", e => { if (e.key === "Enter" && !running) start(); });
+
+/* ---------- effects ---------- */
+async function pointAt(a) {
+  const vp = $("#viewport"), vr = vp.getBoundingClientRect(), lr = a.getBoundingClientRect();
+  vp.scrollBy({ top: lr.top - vr.top - vr.height / 2, behavior: "smooth" });
+  await sleep(700);
+  const r = a.getBoundingClientRect();
+  const c = $("#cursor");
+  c.style.left = (r.left + Math.min(r.width / 2, 36)) + "px";
+  c.style.top = (r.top + r.height / 2) + "px";
+  await sleep(800);
+}
+function ripple() {
+  const c = $("#cursor"), r = document.createElement("div");
+  r.className = "ripple"; r.style.left = c.style.left; r.style.top = c.style.top;
+  document.body.append(r); setTimeout(() => r.remove(), 700);
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+async function typeText(el, text) {
+  el.textContent = "";
+  for (const ch of text) { el.textContent += ch; await sleep(12); }
+}
+function setStatus(html, cls = "") { $("#status").className = "status " + cls; $("#status-text").innerHTML = html; }
+function addStep(title, reason, cls = "") {
+  const li = document.createElement("li"); li.className = cls; li.dataset.page = title;
+  li.innerHTML = `<div class="n">${step ? step + "." : ""}</div><div><div class="t">${esc(title)}</div>${reason ? `<div class="r">${esc(reason)}</div>` : ""}</div>`;
+  $("#timeline").append(li); step++;
+  const sb = $(".side-body");
+  sb.scrollTo({ top: sb.scrollHeight, behavior: "smooth" });
+  return li;
+}
+
+/* ---------- run ---------- */
+TARGETS.forEach(t => {
+  const b = document.createElement("button"); b.textContent = t;
+  b.onclick = () => { $("#to").value = t; };
+  $("#targets").append(b);
+});
+$("#agent").onclick = e => {
+  const b = e.target.closest("button"); if (!b || running) return;
+  agentKind = b.dataset.a;
+  [...$("#agent").children].forEach(x => x.classList.toggle("on", x === b));
+  $("#plan").disabled = agentKind !== "llm";
+};
+$("#go").onclick = () => running ? stop("Stopped.") : start();
+$("#shuffle").onclick = () => {
+  if (running) return;
+  const options = PAIRS.filter(([a, b]) => norm(a) !== norm(current || "") || norm(b) !== norm($("#to").value));
+  const [a, b] = options[Math.floor(Math.random() * options.length)];
+  $("#to").value = b;
+  loadPage(a);
+};
+
+function reset() {
+  calls = clicks = backs = 0; step = 0; plan = []; finalEv = null; queue = [];
+  ["#s-clicks", "#s-calls", "#s-back"].forEach(s => $(s).textContent = "0");
+  $("#s-time").textContent = "0.0s";
+  $("#timeline").innerHTML = ""; $("#timeline").classList.remove("review");
+  $("#review-note").classList.remove("show"); $("#reviewbar").className = "reviewbar"; $("#planrow").className = "plan"; $("#planrow").innerHTML = "";
+  $("#pick").className = "sec pick"; $("#banner").className = "banner";
+  $("#cands").innerHTML = `<div class="empty">Resolving titles and reading the target summary...</div>`;
+  $("#cands-title").textContent = "Links being considered"; $("#cands-meta").textContent = "";
+  $("#win").style.display = "none"; $("#cands-card").style.display = "";
+  $("#cursor").style.left = "-300px"; $("#cursor").style.top = "-300px";
+}
+
+async function start() {
+  const from = ($("#from").value || current || "").trim(), to = $("#to").value.trim();
+  if (!from || !to) return;
+  reset();
+  running = true; $("#go").textContent = "Stop"; $("#go").classList.add("stop"); $("#shuffle").disabled = true;
+  setStatus("Starting...", "live");
+  if (norm(from) !== norm(current || "")) await loadPage(from);
+  t0 = performance.now();
+  timer = setInterval(() => $("#s-time").textContent = ((performance.now() - t0) / 1000).toFixed(1) + "s", 100);
+  const q = new URLSearchParams({ start: from, target: to, agent: agentKind, plan: $("#plan").checked ? "1" : "0" });
+  source = new EventSource("/api/run?" + q);
+  source.onmessage = m => { queue.push(JSON.parse(m.data)); pump(); };
+  source.onerror = () => { if (running && !finalEv) { queue.push({ kind: "error", message: "Lost connection to the demo server." }); pump(); } source.close(); };
+}
+
+function stop(msg) {
+  if (source) source.close();
+  running = false; clearInterval(timer);
+  $("#go").textContent = "Start speedrun"; $("#go").classList.remove("stop"); $("#shuffle").disabled = false;
+  if (msg) setStatus(msg, "");
+  $("#cursor").style.left = "-300px";
+  enableReview();
+}
+
+async function pump() {
+  if (playing) return;
+  playing = true;
+  while (queue.length && running) {
+    try { await play(queue.shift()); } catch (e) { console.error(e); }
+  }
+  playing = false;
+}
+
+async function play(ev) {
+  if (ev.kind === "start") {
+    if (norm(ev.start) !== norm(current || "")) await loadPage(ev.start);
+    $("#to").value = ev.target;
+    addStep(ev.start, "Start");
+    setStatus(`Heading to <b>${esc(ev.target)}</b>`, "live");
+  } else if (ev.kind === "plan") {
+    calls++; $("#s-calls").textContent = calls;
+    plan = ev.waypoints;
+    if (plan.length) {
+      $("#planrow").innerHTML = "<span>Plan:</span>" + plan.map(w => `<span class="wp" data-w="${esc(w)}">${esc(w)}</span>`).join("<span>&rarr;</span>")
+        + `<span>&rarr;</span><span class="wp">${esc($("#to").value)}</span>`;
+      $("#planrow").className = "plan show";
+      toast("Plan: " + plan.join(" → ") + " → " + $("#to").value);
+    }
+  } else if (ev.kind === "step") {
+    if (norm(ev.page) !== norm(current || "")) await loadPage(ev.page);
+    $("#pick").className = "sec pick";
+    document.querySelectorAll(".article a.ag-cand").forEach(a => a.classList.remove("ag-cand", "ag-to"));
+    if (!ev.candidates.length) {
+      setStatus(`<b>${esc(ev.page)}</b> links straight to the target`, "live");
+      $("#cands-title").textContent = "Target link found"; $("#cands-meta").textContent = "no model call needed";
+      $("#cands").innerHTML = `<div class="empty">The code spotted a direct link, so it clicks it without asking Gemini.</div>`;
+      return;
+    }
+    setStatus(`Reading <b>${esc(ev.page)}</b> &middot; ${ev.links.toLocaleString()} links`, "live");
+    $("#cands-title").textContent = "Top ranked links";
+    $("#cands-meta").textContent = ev.ranking;
+    const max = Math.max(...ev.candidates.map(c => c.score), 0.0001);
+    $("#cands").innerHTML = ev.candidates.map(c => `
+      <div class="cand" data-t="${esc(c.title)}"><div class="name">${esc(c.title)}${c.links_to_target ? '<span class="badge t">links to target</span>' : ""}${c.title === ev.waypoint ? '<span class="badge w">waypoint</span>' : ""}</div>
+      <div class="meter"><i style="width:${c.links_to_target ? 100 : Math.max(6, Math.round(100 * Math.max(c.score, 0) / max))}%${c.links_to_target ? ";background:var(--green-line)" : ""}"></i></div></div>`).join("")
+      + (agentKind === "llm" ? `<div class="thinking">Gemini is choosing</div>` : "");
+    ev.candidates.forEach(c => { const a = findLink(c.title); if (a) a.classList.add("ag-cand", ...(c.links_to_target ? ["ag-to"] : [])); });
+    if (agentKind === "llm") { calls++; $("#s-calls").textContent = calls; }
+    await sleep(500);
+  } else if (ev.kind === "click") {
+    const th = $(".thinking"); if (th) th.remove();
+    const row = [...document.querySelectorAll("#cands .cand")].find(c => c.dataset.t === ev.clicked); if (row) row.classList.add("picked");
+    $("#pick").className = "sec pick show";
+    $("#pick-what").innerHTML = `Clicking <b>${esc(ev.clicked)}</b>`;
+    typeText($("#pick-why"), ev.reason);
+    const a = findLink(ev.clicked);
+    if (a) {
+      await pointAt(a);
+      a.classList.add("ag-pick");
+      await sleep(550);
+      ripple(); a.classList.add("ag-pressed");
+      await sleep(350);
+    } else {
+      toast(`"${ev.clicked}" is in a collapsed box on this page. Following it.`);
+      await sleep(1200);
+    }
+    clicks = ev.clicks; $("#s-clicks").textContent = clicks;
+    const fromRow = [...$("#timeline").children].reverse().find(li => li.dataset.page && !li.classList.contains("dead"));
+    if (fromRow) { fromRow.dataset.clicked = ev.clicked; fromRow.dataset.reason = ev.reason; }
+    const isGoal = norm(ev.landed) === norm($("#to").value);
+    const isWay = plan.includes(ev.landed);
+    addStep(ev.landed, ev.reason, isGoal ? "goal" : isWay ? "way" : "");
+    document.querySelectorAll(".wp").forEach(w => { if (w.dataset.w === ev.landed) w.classList.add("hit"); });
+    await loadPage(ev.landed);
+  } else if (ev.kind === "backtrack") {
+    backs++; $("#s-back").textContent = backs;
+    const last = $("#timeline").lastElementChild; if (last) last.classList.add("dead");
+    toast(`Dead end at ${ev.page}. Going back to ${ev.to}.`);
+    await sleep(900);
+    await loadPage(ev.to);
+  } else if (ev.kind === "skip") {
+    toast(`${ev.page} is a red link or an ambiguous page. Picking again.`);
+  } else if (ev.kind === "done") {
+    finalEv = ev;
+    $("#s-clicks").textContent = ev.clicks; $("#s-calls").textContent = ev.model_calls;
+    clearInterval(timer); $("#s-time").textContent = ev.t.toFixed(1) + "s";
+    if (ev.status === "needs_disambiguation") {
+      $("#cands-title").textContent = "Which one did you mean?"; $("#cands-meta").textContent = "";
+      $("#cands").innerHTML = ev.options.map(o => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("");
+      document.querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
+        const field = ev.events.join(" ").includes($("#from").value) ? "#from" : "#to";
+        $(field).value = b.dataset.o; start();
+      });
+    }
+  } else if (ev.kind === "result") {
+    const f = finalEv || {};
+    const banner = $("#banner");
+    $("#cursor").style.left = "-300px";
+    if (f.status === "reached" && ev.verified) {
+      setStatus(`Reached <b>${esc($("#to").value)}</b>`, "ok");
+      banner.className = "banner show ok";
+      banner.innerHTML = `Reached in ${f.clicks} click${f.clicks === 1 ? "" : "s"} &middot; ${ev.seconds.toFixed(1)}s`
+        + `<small>Every link checked against live Wikipedia${ev.model_id ? " &middot; " + esc(ev.model_id) : ""}</small>`;
+      $("#cands-card").style.display = "none"; $("#pick").className = "sec pick";
+      $("#win").innerHTML = `<div>Reached in ${f.clicks} click${f.clicks === 1 ? "" : "s"}<small>${esc(f.path.join(" → "))}</small></div>`;
+      $("#win").style.display = "grid";
+      setTimeout(() => { $("#win").style.display = "none"; $("#cands-card").style.display = ""; }, 4200);
+    } else {
+      const status = (f.status || ev.why || "error").replace(/_/g, " ");
+      setStatus("Stopped: " + esc(status), "bad");
+      banner.className = "banner show bad";
+      banner.innerHTML = "Stopped: " + esc(status) + (ev.events && ev.events.length ? `<small>${esc(ev.events.slice(-2).join(" | "))}</small>` : "");
+    }
+    stop();
+  } else if (ev.kind === "error") {
+    setStatus("Error", "bad");
+    $("#banner").className = "banner show bad"; $("#banner").innerHTML = `Error<small>${esc(ev.message)}</small>`;
+    stop();
+  }
+}
+
+/* ---------- review a finished run ---------- */
+function enableReview() {
+  const tl = $("#timeline");
+  if (!tl.querySelector("li[data-page]")) return;
+  tl.classList.add("review");
+  $("#review-note").classList.add("show");
+  tl.querySelectorAll("li[data-page]").forEach(li => {
+    const clk = li.querySelector(".clk");
+    if (li.dataset.clicked && !clk) li.lastElementChild.insertAdjacentHTML("beforeend",
+      `<div class="clk">clicked <b>${esc(li.dataset.clicked)}</b></div>`);
+  });
+}
+
+async function review(page, clicked, reason) {
+  document.querySelectorAll("#timeline li.viewing").forEach(l => l.classList.remove("viewing"));
+  const row = [...document.querySelectorAll("#timeline li[data-page]")].find(l => l.dataset.page === page && (l.dataset.clicked || "") === (clicked || ""));
+  if (row) row.classList.add("viewing");
+  await loadPage(page);
+  const bar = $("#reviewbar");
+  if (!clicked) {
+    bar.innerHTML = `Reached the target: ${esc(page)} <button id="rb-x">Close</button>`;
+  } else {
+    const a = findLink(clicked);
+    if (a) {
+      a.classList.add("ag-pick");
+      const vp = $("#viewport"), vr = vp.getBoundingClientRect(), lr = a.getBoundingClientRect();
+      vp.scrollBy({ top: lr.top - vr.top - vr.height / 2, behavior: "smooth" });
+    }
+    bar.innerHTML = `On ${esc(page)}, the agent clicked <b>${esc(clicked)}</b>`
+      + (a ? "" : " (in a collapsed box)") + (reason ? ` &middot; ${esc(reason)}` : "") + ` <button id="rb-x">Close</button>`;
+  }
+  bar.className = "reviewbar show";
+  $("#rb-x").onclick = () => { bar.className = "reviewbar"; document.querySelectorAll("#timeline li.viewing").forEach(l => l.classList.remove("viewing")); };
+}
+
+$("#timeline").addEventListener("click", e => {
+  if (running) return;
+  const li = e.target.closest("li[data-page]");
+  if (!li || !$("#timeline").classList.contains("review")) return;
+  review(li.dataset.page, li.dataset.clicked, li.dataset.reason);
+});
+
+/* ---------- boot ---------- */
+// Only the article pane and the sidebar scroll. If anything nudges the page itself, put it back.
+const pin = () => { if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } };
+window.addEventListener("scroll", pin); document.body.addEventListener("scroll", pin);
+const params = new URLSearchParams(location.search);
+if (params.get("from")) $("#from").value = params.get("from");
+if (params.get("to")) $("#to").value = params.get("to");
+if (params.get("view")) {
+  $("#reviewbar").className = "reviewbar";
+  review(params.get("view"), params.get("hl") || "", params.get("why") || "");
+} else {
+  loadPage($("#from").value);
+}
+</script>
+</body>
+</html>

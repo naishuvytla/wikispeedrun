@@ -1,3 +1,13 @@
 {"id": "dev-01", "difficulty": "easy", "start": "Philadelphia", "target": "Benjamin Franklin", "max_hops": 1}
 {"id": "dev-02", "difficulty": "easy", "start": "Cheesesteak", "target": "Benjamin Franklin", "max_hops": 4}
 {"id": "dev-03", "difficulty": "edge", "start": "Philadelphia", "target": "Mercury", "expected_status": "needs_disambiguation"}
+{"id": "dev-04", "difficulty": "medium", "start": "Taylor Swift", "target": "Black hole"}
+{"id": "dev-05", "difficulty": "medium", "start": "Penguin", "target": "Roman Empire"}
+{"id": "dev-06", "difficulty": "medium", "start": "Sushi", "target": "World War II"}
+{"id": "dev-07", "difficulty": "medium", "start": "LEGO", "target": "Ancient Egypt"}
+{"id": "dev-08", "difficulty": "medium", "start": "USA", "target": "Barack Obama", "note": "start is a redirect"}
+{"id": "dev-09", "difficulty": "hard", "start": "Basketball", "target": "William Shakespeare"}
+{"id": "dev-10", "difficulty": "hard", "start": "Pizza", "target": "Moon"}
+{"id": "dev-11", "difficulty": "hard", "start": "Coffee", "target": "Quantum mechanics"}
+{"id": "dev-12", "difficulty": "hard", "start": "Harry Styles", "target": "Photosynthesis"}
+{"id": "dev-13", "difficulty": "edge", "start": "Qwzxv Plorbnik", "target": "Moon", "expected_status": "invalid_input"}

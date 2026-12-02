@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wikipedia Speedrun Agent</title>
+<style>
+  :root {
+    --text: #202122; --subtle: #54595d; --placeholder: #72777d;
+    --border: #a2a9b1; --border-subtle: #c8ccd1; --line: #eaecf0;
+    --bg-subtle: #f8f9fa; --blue: #36c; --blue-hover: #3056a9; --blue-bg: #eaf3ff;
+    --green: #177860; --green-bg: #dff2eb; --green-line: #14866d;
+    --yellow-bg: #fef6e7; --yellow-line: #ab7f2a; --hl: #fc3;
+    --red: #bf3c2c; --red-bg: #ffe9e5;
+    --serif: "Linux Libertine", "Georgia", "Times", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Lato, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--text); background: #fff; font: 14px/1.5 var(--sans); }
+  .topbar { display: flex; align-items: center; gap: 22px; height: 58px; padding: 0 22px; border-bottom: 1px solid var(--border-subtle); }
+  .brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .brand b { font: 400 23px/1 var(--serif); }
+  .brand span { font-size: 12.5px; color: var(--subtle); }
+  .topbar a { margin-left: auto; color: var(--blue); text-decoration: none; }
+  .topbar a:hover { text-decoration: underline; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
+  h1.page { font: 400 29px/1.3 var(--serif); border-bottom: 1px solid var(--border); margin: 0 0 4px; padding-bottom: 3px; }
+  .lede { color: var(--subtle); font-size: 13.5px; margin: 0 0 18px; }
+
+  .controls { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 12px; align-items: end; border: 1px solid var(--border-subtle); background: var(--bg-subtle); border-radius: 2px; padding: 14px; }
+  label { display: block; font-size: 13px; font-weight: 700; margin: 0 0 3px; }
+  input[type=text] { width: 100%; padding: 6px 8px; border-radius: 2px; border: 1px solid var(--border); background: #fff; color: var(--text); font: 14px var(--sans); outline: none; }
+  input[type=text]:focus { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+  .arrow { color: var(--subtle); font-size: 18px; padding-bottom: 6px; }
+  .btns { display: flex; gap: 8px; }
+  button { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 6px 12px; border-radius: 2px; font: 14px var(--sans); cursor: pointer; white-space: nowrap; }
+  button:hover { background: var(--line); }
+  button.go { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+  button.go:hover { background: var(--blue-hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  .options { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--subtle); }
+  .seg { display: inline-flex; }
+  .seg button { padding: 4px 10px; font-size: 13px; border-radius: 0; background: #fff; }
+  .seg button:first-child { border-radius: 2px 0 0 2px; }
+  .seg button:last-child { border-radius: 0 2px 2px 0; border-left: 0; }
+  .seg button.on { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .seg button.on + button { border-left: 0; }
+  .check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; color: var(--text); font-weight: 400; }
+  .presets { display: flex; gap: 4px 14px; flex-wrap: wrap; margin: 10px 0 22px; font-size: 13px; }
+  .presets span { color: var(--subtle); }
+  .chip { background: none; border: 0; padding: 0; color: var(--blue); font-size: 13px; }
+  .chip:hover { background: none; text-decoration: underline; }
+
+  .lanes { display: grid; gap: 18px; }
+  .lanes.race { grid-template-columns: 1fr 1fr; }
+  .lane { border: 1px solid var(--border-subtle); border-radius: 2px; padding: 16px 18px; min-height: 300px; }
+  .lane.won { border-color: var(--green-line); box-shadow: inset 0 0 0 1px var(--green-line); }
+  .lane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .who { font: 400 21px/1.3 var(--serif); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .who small { font: 13px var(--sans); color: var(--subtle); }
+  .status { font-size: 12.5px; padding: 1px 7px; border-radius: 2px; background: var(--line); color: var(--subtle); white-space: nowrap; }
+  .status.live { background: var(--blue-bg); color: var(--blue); }
+  .status.ok { background: var(--green-bg); color: var(--green); }
+  .status.bad { background: var(--red-bg); color: var(--red); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border-subtle); border-radius: 2px; margin-bottom: 14px; }
+  .stat { padding: 7px 10px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font: 400 21px/1.2 var(--serif); }
+  .stat span { font-size: 12px; color: var(--subtle); }
+
+  .plan { display: none; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; color: var(--subtle); }
+  .plan.show { display: flex; }
+  .wp { color: var(--text); border-bottom: 1px dashed var(--border); }
+  .wp.hit { border-bottom: 2px solid var(--yellow-line); background: var(--yellow-bg); }
+  .plan .why { flex-basis: 100%; font-style: italic; }
+
+  .track { display: flex; flex-wrap: wrap; align-items: stretch; margin-bottom: 14px; row-gap: 8px; }
+  .node { border: 1px solid var(--border-subtle); border-radius: 2px; padding: 6px 10px; min-width: 110px; max-width: 210px; background: #fff; }
+  .node a { color: var(--blue); text-decoration: none; font-size: 14.5px; }
+  .node a:hover { text-decoration: underline; }
+  .node .meta { font-size: 11.5px; color: var(--subtle); margin-top: 1px; }
+  .node.current { border-color: var(--blue); }
+  .node.target { border-color: var(--green-line); background: var(--green-bg); }
+  .node.target a { color: var(--green); font-weight: 700; }
+  .node.waypoint { background: var(--yellow-bg); border-color: var(--yellow-line); }
+  .node.dead { opacity: .5; border-color: var(--red); text-decoration: line-through; }
+  .edge { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 140px; padding: 0 6px; }
+  .edge .bar { height: 1px; width: 100%; background: var(--border); position: relative; }
+  .edge .bar::after { content: ""; position: absolute; right: -1px; top: -4px; border: 4.5px solid transparent; border-left-color: var(--border); }
+  .edge .reason { font-size: 11.5px; color: var(--subtle); text-align: center; margin-top: 4px; line-height: 1.3; }
+  .race .edge { width: 104px; }
+  .race .node { max-width: 160px; min-width: 90px; }
+
+  .thinking { border-top: 1px solid var(--line); padding-top: 10px; }
+  .thinking h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .thinking h4 .t-meta { font-weight: 400; color: var(--subtle); font-size: 12px; }
+  .cand { display: grid; grid-template-columns: 1fr 64px; gap: 10px; align-items: center; padding: 2px 0; font-size: 13.5px; }
+  .cand .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--blue); }
+  .cand .meter { height: 4px; background: var(--line); }
+  .cand .meter i { display: block; height: 100%; background: var(--blue); }
+  .cand.picked .name { color: var(--text); font-weight: 700; background: var(--hl); padding: 0 3px; }
+  .badge { font-size: 11px; padding: 0 4px; border-radius: 2px; margin-left: 6px; }
+  .badge.t { background: var(--green-bg); color: var(--green); }
+  .badge.w { background: var(--yellow-bg); color: var(--yellow-line); }
+  .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  .empty { color: var(--subtle); font-size: 13px; font-style: italic; }
+
+  .banner { margin-top: 14px; border: 1px solid; border-radius: 2px; padding: 9px 12px; font-weight: 700; display: none; }
+  .banner.show { display: block; }
+  .banner.ok { background: var(--green-bg); border-color: var(--green-line); }
+  .banner.ok::before { content: "\2713  "; color: var(--green); }
+  .banner.bad { background: var(--red-bg); border-color: var(--red); }
+  .banner small { display: block; font-weight: 400; color: var(--subtle); margin-top: 2px; }
+
+  footer { color: var(--subtle); font-size: 12.5px; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 10px; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  @media (max-width: 900px) { .lanes.race { grid-template-columns: 1fr; } .controls { grid-template-columns: 1fr; } .arrow { display: none; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><b>WikiSpeedrun</b><span>An agent that plays the Wikipedia Game</span></div>
+  <a href="/">Wikipedia view</a>
+</div>
+<div class="wrap">
+  <h1 class="page">Race view</h1>
+  <p class="lede">Run the Gemini agent alone, or race it against the baseline that always clicks the top-ranked link. Click any page in a path to see the link that was clicked there.</p>
+
+  <div class="controls">
+    <div><label for="start">Start article</label><input id="start" type="text" value="Cheesesteak"></div>
+    <div class="arrow">&rarr;</div>
+    <div><label for="target">Target article</label><input id="target" type="text" value="Albert Einstein"></div>
+    <div class="btns">
+      <button id="shuffle" title="Random pair">Shuffle</button>
+      <button id="go" class="go">Run</button>
+    </div>
+    <div class="options">
+      <div class="seg" id="mode">
+        <button data-mode="llm" class="on">Agent</button>
+        <button data-mode="race">Race vs baseline</button>
+      </div>
+      <label class="check"><input type="checkbox" id="plan" checked> Waypoint planning</label>
+      <span>Click limit 12</span>
+    </div>
+  </div>
+
+  <div class="presets" id="presets"><span>Try:</span></div>
+  <div class="lanes" id="lanes"></div>
+  <footer>Gemini picks one link per step. Code ranks the links, rejects made-up ones, backs up at dead ends, and verifies the final path against live Wikipedia. Articles from Wikipedia, CC BY-SA 4.0.</footer>
+</div>
+
+<script>
+const PAIRS = [
+  ["Cheesesteak", "Albert Einstein"], ["Taylor Swift", "Black hole"], ["Penguin", "Roman Empire"],
+  ["Sushi", "World War II"], ["LEGO", "Ancient Egypt"], ["Basketball", "William Shakespeare"],
+  ["Pizza", "Moon"], ["Coffee", "Quantum mechanics"], ["Harry Styles", "Photosynthesis"],
+];
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const viewer = (page, hl = "", why = "") => "/?" + new URLSearchParams({ view: page, hl, why });
+let mode = "llm", sources = [];
+
+PAIRS.slice(0, 6).forEach(([a, b]) => {
+  const c = document.createElement("button");
+  c.className = "chip"; c.textContent = `${a} → ${b}`;
+  c.onclick = () => { $("#start").value = a; $("#target").value = b; run(); };
+  $("#presets").append(c);
+});
+$("#shuffle").onclick = () => {
+  const [a, b] = PAIRS[Math.floor(Math.random() * PAIRS.length)];
+  $("#start").value = a; $("#target").value = b;
+};
+$("#mode").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.mode;
+  [...$("#mode").children].forEach(x => x.classList.toggle("on", x === b));
+};
+$("#go").onclick = run;
+document.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+
+function laneHTML(title, note) {
+  return `<div class="lane">
+    <div class="lane-head"><div class="who">${title} <small>${note}</small></div><div class="status live">starting<span class="dots"></span></div></div>
+    <div class="stats">
+      <div class="stat"><b class="s-clicks">0</b><span>clicks</span></div>
+      <div class="stat"><b class="s-calls">0</b><span>model calls</span></div>
+      <div class="stat"><b class="s-back">0</b><span>backtracks</span></div>
+      <div class="stat"><b class="s-time">0.0s</b><span>time</span></div>
+    </div>
+    <div class="plan"></div>
+    <div class="track"></div>
+    <div class="thinking"><h4><span class="t-title">Looking up articles</span><span class="t-meta"></span></h4><div class="cands"><div class="empty dots">Resolving titles and reading the target summary</div></div></div>
+    <div class="banner"></div>
+  </div>`;
+}
+
+function run() {
+  const start = $("#start").value.trim(), target = $("#target").value.trim();
+  if (!start || !target) return;
+  sources.forEach(s => s.close()); sources = [];
+  const lanes = $("#lanes");
+  lanes.className = "lanes" + (mode === "race" ? " race" : "");
+  const kinds = mode === "race" ? ["llm", "baseline"] : ["llm"];
+  lanes.innerHTML = kinds.map(k => k === "llm"
+    ? laneHTML("LLM agent", "Gemini + ranking" + ($("#plan").checked ? " + plan" : ""))
+    : laneHTML("Baseline", "always clicks the top-ranked link, no model")).join("");
+  $("#go").disabled = true;
+  let finished = 0;
+  kinds.forEach((k, i) => {
+    const lane = lanes.children[i];
+    const q = new URLSearchParams({ start, target, agent: k, plan: $("#plan").checked ? "1" : "0" });
+    const es = new EventSource("/api/run?" + q);
+    sources.push(es);
+    const state = { lane, t0: performance.now(), calls: 0, plan: [], timer: null, done: false };
+    state.timer = setInterval(() => {
+      $(".s-time", lane).textContent = ((performance.now() - state.t0) / 1000).toFixed(1) + "s";
+    }, 100);
+    const stop = () => {
+      es.close(); clearInterval(state.timer); state.done = true;
+      if (++finished === kinds.length) { $("#go").disabled = false; pickWinner(); }
+    };
+    es.onmessage = m => handle(state, JSON.parse(m.data), stop, k);
+    es.onerror = () => { if (!state.done) { fail(state, "Lost connection to the demo server."); stop(); } };
+  });
+}
+
+function setStatus(lane, text, cls) {
+  const s = $(".status", lane); s.className = "status " + cls; s.innerHTML = text;
+}
+
+function addNode(state, title, cls = "", meta = "") {
+  const track = $(".track", state.lane);
+  [...track.querySelectorAll(".node.current")].forEach(n => n.classList.remove("current"));
+  const n = document.createElement("div");
+  n.className = "node current " + cls;
+  n.dataset.title = title;
+  n.innerHTML = `<a href="${viewer(title)}" target="_blank" title="Open this page">${esc(title)}</a><div class="meta">${meta}</div>`;
+  track.append(n);
+  return n;
+}
+
+function addEdge(state, reason) {
+  const e = document.createElement("div");
+  e.className = "edge";
+  e.innerHTML = `<div class="bar"></div><div class="reason">${esc(reason)}</div>`;
+  $(".track", state.lane).append(e);
+}
+
+function handle(state, ev, stop, kind) {
+  const lane = state.lane;
+  if (ev.kind === "start") {
+    setStatus(lane, "searching<span class='dots'></span>", "live");
+    addNode(state, ev.start, "", "start");
+  } else if (ev.kind === "plan") {
+    state.plan = ev.waypoints;
+    state.calls++; $(".s-calls", lane).textContent = state.calls;
+    const p = $(".plan", lane);
+    if (ev.waypoints.length) {
+      p.innerHTML = `<span>Planned route:</span>` +
+        ev.waypoints.map(w => `<span class="wp" data-w="${esc(w)}">${esc(w)}</span>`).join("<span>&rarr;</span>") +
+        `<span>&rarr;</span><span class="wp">${esc($("#target").value)}</span>` +
+        (ev.reason ? `<span class="why">${esc(ev.reason)}</span>` : "");
+      p.classList.add("show");
+    }
+  } else if (ev.kind === "step") {
+    const cur = $(".track .node.current .meta", lane);
+    if (cur) cur.textContent = `${ev.links} links`;
+    $(".t-title", lane).textContent = ev.candidates.length
+      ? (kind === "llm" ? `Choosing from ${ev.page}` : `Top links on ${ev.page}`)
+      : `${ev.page} links straight to the target`;
+    $(".t-meta", lane).textContent = ev.candidates.length ? `ranked by ${ev.ranking}` : "";
+    const max = Math.max(...ev.candidates.map(c => c.score), 0.0001);
+    $(".cands", lane).innerHTML = ev.candidates.length ? ev.candidates.map(c => `
+      <div class="cand" data-t="${esc(c.title)}">
+        <div class="name">${esc(c.title)}${c.links_to_target ? '<span class="badge t">links to target</span>' : ""}${c.title === ev.waypoint ? '<span class="badge w">waypoint</span>' : ""}</div>
+        <div class="meter"><i style="width:${c.links_to_target ? 100 : Math.max(6, Math.round(100 * Math.max(c.score, 0) / max))}%${c.links_to_target ? ";background:var(--green)" : ""}"></i></div>
+      </div>`).join("") + (kind === "llm" ? `<div class="empty dots" style="margin-top:6px">Gemini is picking</div>` : "")
+      : `<div class="empty">No model call needed.</div>`;
+    if (kind === "llm" && ev.candidates.length) { state.calls++; $(".s-calls", lane).textContent = state.calls; }
+  } else if (ev.kind === "click") {
+    const from = $(".track .node.current a", lane);  // remember which link was clicked on this page
+    if (from) { from.href = viewer(ev.page, ev.clicked, ev.reason); from.title = `Open ${ev.page} with "${ev.clicked}" highlighted`; }
+    const picked = [...lane.querySelectorAll(".cand")].find(c => c.dataset.t === ev.clicked);
+    if (picked) picked.classList.add("picked");
+    const thinking = $(".cands .empty.dots", lane); if (thinking) thinking.remove();
+    addEdge(state, ev.reason);
+    const isTarget = ev.landed.toLowerCase() === $("#target").value.trim().toLowerCase() || ev.reason === "direct link to target";
+    const isWp = state.plan.includes(ev.landed);
+    addNode(state, ev.landed, isTarget ? "target" : isWp ? "waypoint" : "", isTarget ? "target" : isWp ? "waypoint" : "");
+    lane.querySelectorAll(".wp").forEach(w => { if (w.dataset.w === ev.landed) w.classList.add("hit"); });
+    $(".s-clicks", lane).textContent = ev.clicks;
+  } else if (ev.kind === "backtrack") {
+    const track = $(".track", lane);
+    const last = track.lastElementChild;
+    if (last) { last.classList.add("dead"); last.classList.remove("current"); $(".meta", last).textContent = "dead end"; }
+    setTimeout(() => {
+      if (last) last.remove();
+      const edge = track.lastElementChild; if (edge && edge.classList.contains("edge")) edge.remove();
+      const prev = track.lastElementChild; if (prev) prev.classList.add("current");
+    }, 900);
+    $(".s-back", lane).textContent = +$(".s-back", lane).textContent + 1;
+  } else if (ev.kind === "skip") {
+    // A red link or a redirect loop. Nothing to draw.
+  } else if (ev.kind === "done") {
+    $(".s-clicks", lane).textContent = ev.clicks;
+    $(".s-calls", lane).textContent = ev.model_calls;
+    $(".s-time", lane).textContent = ev.t.toFixed(1) + "s";
+    clearInterval(state.timer);
+    state.final = ev;
+    if (ev.status === "needs_disambiguation") {
+      $(".t-title", lane).textContent = "That title is ambiguous. Did you mean";
+      $(".t-meta", lane).textContent = "";
+      $(".cands", lane).innerHTML = ev.options.map(o =>
+        `<div class="cand" style="cursor:pointer" data-o="${esc(o)}"><div class="name">${esc(o)}</div><div></div></div>`).join("");
+      lane.querySelectorAll("[data-o]").forEach(el => el.onclick = () => {
+        const f = ev.events.join(" ").includes($("#start").value) ? "#start" : "#target";
+        $(f).value = el.dataset.o; run();
+      });
+    }
+  } else if (ev.kind === "result") {
+    const f = state.final || {};
+    const banner = $(".banner", lane);
+    if (f.status === "reached" && ev.verified) {
+      setStatus(lane, "reached", "ok");
+      lane.dataset.score = `${f.clicks}|${ev.seconds}`;
+      banner.className = "banner show ok";
+      banner.innerHTML = `Reached in ${f.clicks} click${f.clicks === 1 ? "" : "s"} &middot; ${ev.seconds.toFixed(1)}s` +
+        `<small>Path verified against live Wikipedia links${ev.model_id ? " &middot; " + esc(ev.model_id) : ""}</small>`;
+      $(".thinking", lane).style.display = "none";
+    } else {
+      setStatus(lane, esc((f.status || "error").replace(/_/g, " ")), "bad");
+      banner.className = "banner show bad";
+      banner.innerHTML = `Stopped: ${esc((f.status || ev.why).replace(/_/g, " "))}` +
+        (ev.events && ev.events.length ? `<small>${esc(ev.events.slice(-2).join(" | "))}</small>` : "");
+    }
+    stop();
+  } else if (ev.kind === "error") {
+    fail(state, ev.message); stop();
+  }
+}
+
+function fail(state, msg) {
+  setStatus(state.lane, "error", "bad");
+  const b = $(".banner", state.lane);
+  b.className = "banner show bad"; b.innerHTML = `Error<small>${esc(msg)}</small>`;
+}
+
+function pickWinner() {
+  const lanes = [...document.querySelectorAll(".lane")];
+  if (lanes.length < 2) return;
+  const done = lanes.filter(l => l.dataset.score).map(l => {
+    const [c, s] = l.dataset.score.split("|").map(Number); return { l, c, s };
+  }).sort((a, b) => a.c - b.c || a.s - b.s);
+  if (done.length) {
+    done[0].l.classList.add("won");
+    const who = $(".who", done[0].l); who.insertAdjacentHTML("beforeend", ' <small style="color:var(--green)">fewest clicks</small>');
+  }
+}
+</script>
+</body>
+</html>

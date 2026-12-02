@@ -1,0 +1,343 @@
+[
+  {
+    "variant": "llm",
+    "id": "dev-01",
+    "difficulty": "easy",
+    "start": "Philadelphia",
+    "target": "Benjamin Franklin",
+    "max_hops": 1,
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 1,
+    "backtracks": 0,
+    "model_calls": 0,
+    "seconds": 0.01,
+    "plan": [],
+    "path": [
+      "Philadelphia",
+      "Benjamin Franklin"
+    ],
+    "tokens": 0,
+    "events": []
+  },
+  {
+    "variant": "llm",
+    "id": "dev-02",
+    "difficulty": "easy",
+    "start": "Cheesesteak",
+    "target": "Benjamin Franklin",
+    "max_hops": 4,
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 2,
+    "backtracks": 0,
+    "model_calls": 2,
+    "seconds": 38.43,
+    "plan": [
+      "Philadelphia",
+      "History of the United States"
+    ],
+    "path": [
+      "Cheesesteak",
+      "Philadelphia",
+      "Benjamin Franklin"
+    ],
+    "tokens": 938,
+    "events": [
+      "gemini-flash-latest unavailable (Gemini gave up after retries: HTTP 429), switched to gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-03",
+    "difficulty": "edge",
+    "start": "Philadelphia",
+    "target": "Mercury",
+    "expected_status": "needs_disambiguation",
+    "correct": true,
+    "reason": "ok",
+    "status": "needs_disambiguation",
+    "hops": 0,
+    "backtracks": 0,
+    "model_calls": 0,
+    "seconds": 0.0,
+    "plan": [],
+    "path": [],
+    "tokens": 0,
+    "events": [
+      "ambiguous title: Mercury",
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-04",
+    "difficulty": "medium",
+    "start": "Taylor Swift",
+    "target": "Black hole",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 2,
+    "backtracks": 0,
+    "model_calls": 2,
+    "seconds": 9.47,
+    "plan": [
+      "United States",
+      "Physics"
+    ],
+    "path": [
+      "Taylor Swift",
+      "Charles H. Townes",
+      "Black hole"
+    ],
+    "tokens": 798,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-05",
+    "difficulty": "medium",
+    "start": "Penguin",
+    "target": "Roman Empire",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 3,
+    "backtracks": 0,
+    "model_calls": 3,
+    "seconds": 17.44,
+    "plan": [
+      "Antarctica",
+      "Ancient Rome"
+    ],
+    "path": [
+      "Penguin",
+      "Antarctica",
+      "Ancient Rome",
+      "Roman Empire"
+    ],
+    "tokens": 1534,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-06",
+    "difficulty": "medium",
+    "start": "Sushi",
+    "target": "World War II",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 3,
+    "backtracks": 0,
+    "model_calls": 3,
+    "seconds": 14.53,
+    "plan": [
+      "Empire of Japan",
+      "Military history"
+    ],
+    "path": [
+      "Sushi",
+      "History of tea in Japan",
+      "Empire of Japan",
+      "World War II"
+    ],
+    "tokens": 1481,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-07",
+    "difficulty": "medium",
+    "start": "LEGO",
+    "target": "Ancient Egypt",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 2,
+    "backtracks": 0,
+    "model_calls": 2,
+    "seconds": 14.25,
+    "plan": [
+      "History",
+      "Africa"
+    ],
+    "path": [
+      "Lego",
+      "Japan",
+      "Ancient Egypt"
+    ],
+    "tokens": 845,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-08",
+    "difficulty": "medium",
+    "start": "USA",
+    "target": "Barack Obama",
+    "note": "start is a redirect",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 1,
+    "backtracks": 0,
+    "model_calls": 0,
+    "seconds": 0.01,
+    "plan": [],
+    "path": [
+      "United States",
+      "Barack Obama"
+    ],
+    "tokens": 0,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-09",
+    "difficulty": "hard",
+    "start": "Basketball",
+    "target": "William Shakespeare",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 2,
+    "backtracks": 0,
+    "model_calls": 2,
+    "seconds": 13.68,
+    "plan": [
+      "United States",
+      "Literature"
+    ],
+    "path": [
+      "Basketball",
+      "Tennis",
+      "William Shakespeare"
+    ],
+    "tokens": 821,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-10",
+    "difficulty": "hard",
+    "start": "Pizza",
+    "target": "Moon",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 6,
+    "backtracks": 0,
+    "model_calls": 6,
+    "seconds": 32.18,
+    "plan": [
+      "Italy",
+      "Astronomy"
+    ],
+    "path": [
+      "Pizza",
+      "Italy",
+      "Canticle of the Sun",
+      "Brother Sun, Sister Moon",
+      "Counterculture",
+      "Aristotle",
+      "Moon"
+    ],
+    "tokens": 3324,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-11",
+    "difficulty": "hard",
+    "start": "Coffee",
+    "target": "Quantum mechanics",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 2,
+    "backtracks": 0,
+    "model_calls": 2,
+    "seconds": 15.04,
+    "plan": [
+      "Physics",
+      "Energy"
+    ],
+    "path": [
+      "Coffee",
+      "Spectroscopy",
+      "Quantum mechanics"
+    ],
+    "tokens": 803,
+    "events": [
+      "gemini-flash-latest unavailable (Gemini gave up after retries: HTTP 429), switched to gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-12",
+    "difficulty": "hard",
+    "start": "Harry Styles",
+    "target": "Photosynthesis",
+    "correct": true,
+    "reason": "ok",
+    "status": "reached",
+    "hops": 3,
+    "backtracks": 0,
+    "model_calls": 3,
+    "seconds": 14.58,
+    "plan": [
+      "Plant",
+      "Biology"
+    ],
+    "path": [
+      "Harry Styles",
+      "Ray of Light",
+      "Water",
+      "Photosynthesis"
+    ],
+    "tokens": 1678,
+    "events": [
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  },
+  {
+    "variant": "llm",
+    "id": "dev-13",
+    "difficulty": "edge",
+    "start": "Qwzxv Plorbnik",
+    "target": "Moon",
+    "expected_status": "invalid_input",
+    "correct": true,
+    "reason": "ok",
+    "status": "invalid_input",
+    "hops": 0,
+    "backtracks": 0,
+    "model_calls": 0,
+    "seconds": 0.0,
+    "plan": [],
+    "path": [],
+    "tokens": 0,
+    "events": [
+      "page not found: Qwzxv Plorbnik",
+      "gemini-flash-latest was unavailable earlier, using gemini-flash-lite-latest"
+    ]
+  }
+]

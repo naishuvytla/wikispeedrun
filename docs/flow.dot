@@ -1,0 +1,49 @@
+digraph G {
+  graph [rankdir=TB, fontname="Helvetica", bgcolor="white", nodesep=0.35, ranksep=0.32, pad=0.25];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#ffffff", color="#a2a9b1", penwidth=1.1, margin="0.14,0.07"];
+  edge  [fontname="Helvetica", fontsize=9.5, color="#72777d", arrowsize=0.7, fontcolor="#54595d"];
+
+  input  [label="Input: start article, target article, click limit 12", fillcolor="#f8f9fa"];
+  resolve[label="Resolve both titles\n(redirects, disambiguation, missing)"];
+  stop0  [label="Stop early: needs_disambiguation\nor invalid_input (0 clicks)", fillcolor="#fef6e7", color="#ab7f2a"];
+  hints  [label="Target summary (3 sentences)\n+ up to 500 pages that link to the target"];
+  plan   [label="Plan: Gemini names 1-2 waypoint hubs\ncode keeps only real articles", fillcolor="#eaf3ff", color="#3366cc"];
+
+  subgraph cluster_loop {
+    label="Loop, once per page"; labeljust="l"; fontname="Helvetica"; fontsize=10.5; fontcolor="#54595d";
+    style="dashed"; color="#c8ccd1";
+    links  [label="Get every link on the current page"];
+    direct [label="Does the page link straight\nto the target?", shape=diamond, style="filled", fillcolor="#ffffff", margin="0.02,0.02"];
+    rank   [label="Rank links: links-to-target first, then waypoint,\nthen embedding similarity (word overlap if rate-limited)"];
+    pick   [label="Gemini picks 1 of the top 30 links\n+ a short reason (JSON, temperature 0)", fillcolor="#eaf3ff", color="#3366cc"];
+    verify [label="Code checks the pick is a real link on the page\nmade-up pick: reject and ask once more"];
+    click  [label="Click: resolve the landing page\nred link / ambiguous / visited: skip; dead end: back up"];
+  }
+
+  stop   [label="Stop: target reached, 12 clicks, 40 model calls,\nor 150 Wikipedia requests", fillcolor="#f8f9fa"];
+  check  [label="Path checker (code only): right start and end, every hop\na real link, no loops, at most 12 clicks", fillcolor="#dff2eb", color="#14866d"];
+  out    [label="Saved per run: path, reasons, status, score, trace,\ntokens, latency, model ID  (results/, runs/)", fillcolor="#f8f9fa"];
+
+  wiki  [label="MediaWiki Action API\n(en.wikipedia.org)", shape=cylinder, fillcolor="#f8f9fa"];
+  cache [label="Page cache\n(SQLite, 200 MB cap,\neval pages pinned)", shape=cylinder, fillcolor="#f8f9fa"];
+  gem   [label="Gemini API\ngemini-flash-latest, falls back\nto flash-lite on 503/429\n+ gemini-embedding-001", shape=cylinder, fillcolor="#eaf3ff", color="#3366cc"];
+
+  input -> resolve;
+  resolve -> stop0 [label="ambiguous / missing"];
+  resolve -> hints [label="ok"];
+  hints -> plan -> links;
+  links -> direct;
+  direct -> click [label="yes: click it, no model call"];
+  direct -> rank  [label="no"];
+  rank -> pick -> verify -> click;
+  click -> links [label="next page", constraint=false];
+  click -> stop -> check -> out;
+
+  {rank=same; wiki; cache;}
+  cache -> wiki [dir=both, style=dashed, label="miss"];
+  resolve -> cache [style=dotted, arrowhead=none];
+  links -> cache   [style=dotted, arrowhead=none];
+  plan -> gem      [style=dotted, arrowhead=none];
+  pick -> gem      [style=dotted, arrowhead=none];
+  rank -> gem      [style=dotted, arrowhead=none, label="embeddings"];
+}

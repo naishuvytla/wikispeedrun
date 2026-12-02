@@ -14,7 +14,7 @@ class PageCache:
     def __init__(self, path="data/cache.sqlite", max_bytes=200_000_000):
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, timeout=30)  # demo races share the file
         self.max_bytes = max_bytes
         self.hits = self.misses = self.evictions = 0
         self._tick = 0

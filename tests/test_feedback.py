@@ -171,5 +171,5 @@ def test_shipped_golden_file_does_not_overlap_dev_cases():
     from pathlib import Path
     root = Path(golden.__file__).parent.parent
     cases = [json.loads(x) for x in (root / "cases/dev.jsonl").read_text().splitlines()]
-    assert len(cases) == 3
+    assert len(cases) >= 3
     golden.assert_no_leak(golden.load(verified_only=False), cases)
