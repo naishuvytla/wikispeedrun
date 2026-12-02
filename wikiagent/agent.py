@@ -37,6 +37,7 @@ class Config:
     top_k: int = 30
     invalid_retries: int = 1
     plan: bool = True  # ask for waypoints once before the search
+    replan: bool = True  # F4: write a new plan from the current page after a failed step
     sanitize: bool = True  # F6: drop instruction-like link titles and summary sentences
 
 
@@ -228,9 +229,12 @@ class Agent:
             if self.chooser.calls - calls_before >= self.config.max_model_calls:
                 r.status = "model_limit"
                 return
-            if not planned:
+            if not planned or getattr(r, "_replan", False):
+                if planned:  # a step failed: plan again from where the agent is now
+                    r.plan, r._replan = [], False
+                    self._emit(r, "replan", page=current)
                 planned = True
-                self._make_plan(r, start.title, target.title, summary, calls_before)
+                self._make_plan(r, current, target.title, summary, calls_before)
             ranked = self.ranker.rank(candidates, target.title, summary, backlinks)
             if self.config.sanitize:
                 ranked = safety.sanitize_candidates(ranked)
@@ -322,6 +326,8 @@ class Agent:
         left = r.path.pop()
         r.hops.pop()
         r.backtracks += 1
+        if self.config.replan:
+            r._replan = True
         self._emit(r, "backtrack", page=left, to=r.path[-1])
         return True
 
