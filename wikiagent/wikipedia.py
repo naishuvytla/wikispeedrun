@@ -4,6 +4,8 @@ import time
 
 import requests
 
+READ_ONLY_ACTIONS = {"query"}  # every tool only reads; no edit, login or upload
+
 from .graph import BudgetExceeded, Page, RateLimited, ToolError
 
 API = "https://en.wikipedia.org/w/api.php"
@@ -51,6 +53,8 @@ class WikipediaGraph:
             raise ToolError(f"offline cache miss: {params}")
         if self.requests_this_run >= self.max_requests_per_run:
             raise BudgetExceeded(f"over {self.max_requests_per_run} requests this run")
+        if params.get("action") not in READ_ONLY_ACTIONS:  # F6: read-only allowlist
+            raise ToolError(f"blocked: action {params.get('action')!r} is not read-only")
         params = {"format": "json", "formatversion": 2, "maxlag": 5, **params}
         self.requests_this_run += 1
         self.total_requests += 1

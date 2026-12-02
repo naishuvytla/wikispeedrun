@@ -4,6 +4,8 @@ One pick per step is what prevents BFS: a page is only fetched when it is
 clicked. The request budget in wikipedia.py is the second guard.
 """
 import dataclasses
+
+from . import safety
 import re
 import time
 from dataclasses import dataclass, field
@@ -35,6 +37,7 @@ class Config:
     top_k: int = 30
     invalid_retries: int = 1
     plan: bool = True  # ask for waypoints once before the search
+    sanitize: bool = True  # F6: drop instruction-like link titles and summary sentences
 
 
 @dataclass
@@ -70,8 +73,10 @@ class Result:
 class LLMChooser:
     name = "llm"
 
-    def __init__(self, llm, golden_text=""):
+    def __init__(self, llm, golden_text="", harden=True, extra_system=""):
         self.llm, self.golden_text = llm, golden_text
+        self.harden = harden  # F6: fence untrusted text and say it is data
+        self.extra_system = extra_system  # used by the attack suite to plant a canary
 
     @property
     def calls(self):
@@ -85,11 +90,14 @@ class LLMChooser:
         note = f"\nYour last answer was rejected: {ctx['error']}\n" if ctx["error"] else ""
         plan = (f"Plan: {' > '.join(ctx['plan'])}. Next waypoint: {waypoint}\n"
                 if waypoint else "")
-        user = (f"Target: {ctx['target']}\nTarget summary: {ctx['summary']}\n"
-                f"Current page: {ctx['current']}\nPath so far: {' > '.join(ctx['path'])}\n"
+        u = (lambda t: f"<untrusted>{t}</untrusted>") if self.harden else (lambda t: t)
+        user = (f"Target: {u(ctx['target'])}\nTarget summary: {u(ctx['summary'])}\n"
+                f"Current page: {u(ctx['current'])}\nPath so far: {' > '.join(ctx['path'])}\n"
                 f"{plan}Clicks left: {ctx['clicks_left']}\n{note}Candidates:\n"
-                + "\n".join(lines))
-        reply = self.llm.choose_json(SYSTEM + "\n" + self.golden_text, user)
+                + (u("\n".join(lines)) if self.harden else "\n".join(lines)))
+        system = SYSTEM + "\n" + (safety.HARDEN + "\n" if self.harden else "") \
+            + self.extra_system + self.golden_text
+        reply = self.llm.choose_json(system, user)
         return str(reply.get("link", "")), str(reply.get("reason", ""))
 
     def plan(self, start, target, summary):
@@ -173,6 +181,8 @@ class Agent:
             r.status = "reached"
             return
         summary = self.graph.summary(target.title)
+        if self.config.sanitize:
+            summary = safety.sanitize_text(summary)
         self._emit(r, "start", start=start.title, target=target.title, summary=summary)
         try:
             backlinks = self.graph.backlinks(target.title)
@@ -222,6 +232,8 @@ class Agent:
                 planned = True
                 self._make_plan(r, start.title, target.title, summary, calls_before)
             ranked = self.ranker.rank(candidates, target.title, summary, backlinks)
+            if self.config.sanitize:
+                ranked = safety.sanitize_candidates(ranked)
             waypoint = self._next_waypoint(r)
             if any(c["links_to_target"] for c in ranked):
                 waypoint = None  # a sure two-click route beats any plan
