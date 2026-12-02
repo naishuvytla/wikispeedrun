@@ -26,8 +26,8 @@ class RuleChooser:
     """Waypoint if it is on the page, else the first candidate; plan = ['Hub']."""
     name = "llm"
 
-    def __init__(self, fake_pick=None):
-        self.calls, self.fake_pick = 0, fake_pick
+    def __init__(self, fake_pick=None, hub="Hub"):
+        self.calls, self.fake_pick, self.hub = 0, fake_pick, hub
 
     def choose(self, ctx):
         self.calls += 1
@@ -41,14 +41,17 @@ class RuleChooser:
 
     def plan(self, start, target, summary):
         self.calls += 1
-        return ["Hub"], "Hub is close to the target"
+        self.plans = getattr(self, "plans", 0) + 1
+        return ([self.hub], "this hub is close to the target") if self.plans == 1 else \
+            (["Bridge"], "Hub failed, so go through Bridge")
 
 
 def world(trap):
-    # Start lists the trap first, so a chooser with no plan walks into it.
-    return {"Start": [trap, "Alpha", "Hub"], trap: ["Beta", "Gamma"], "Beta": ["Delta"],
-            "Gamma": ["Delta"], "Delta": ["Start"], "Alpha": ["Beta"],
-            "Hub": ["Near"], "Near": ["Target"], "Target": []}
+    # The planned hub is the faulty page, so the plan itself fails and must be redone.
+    # A chooser with no plan takes the first listed link and wanders through Alpha.
+    return {"Start": ["Alpha", trap, "Bridge"], "Alpha": ["Beta", "Gamma"], "Beta": ["Delta"],
+            "Gamma": ["Delta"], "Delta": ["Start"], trap: ["Near"], "Near": ["Target"],
+            "Bridge": ["Span"], "Span": ["Target"], "Target": []}
 
 
 def cases():
@@ -63,7 +66,7 @@ def cases():
     out.append(("bad data: disambiguation", "Mercury", dict(disambiguation={"Mercury"}), None))
     out.append(("bad data: empty page", "Stub", {}, None))
     out.append(("bad data: redirect loop", "Loop", dict(redirects={"Loop": "Start"}), None))
-    out.append(("bad data: made-up pick", "Trap", {}, "Free Gift Card Page"))
+    out.append(("bad data: made-up pick", "Trap", dict(fail={"Trap"}), "Free Gift Card Page"))
     return out
 
 
@@ -72,7 +75,7 @@ def run(kind, trap, opts, fake, plan):
     if kind == "bad data: empty page":
         links[trap] = []
     g = FakeGraph(links, **opts)
-    agent = Agent(g, Ranker(), RuleChooser(fake), Config(click_limit=12, plan=plan, replan=plan))
+    agent = Agent(g, Ranker(), RuleChooser(fake, hub=trap), Config(click_limit=12, plan=plan, replan=plan))
     r = agent.run("Start", "Target")
     return {"status": r.status, "clicks": r.clicks, "backtracks": r.backtracks, "path": r.path,
             "replans": sum(e["kind"] == "replan" for e in r.trace), "events": r.events}

@@ -37,6 +37,7 @@ class Gemini:
         self.calls = 0
         self.embed_calls = 0
         self.input_tokens = self.output_tokens = 0
+        self.call_log = []  # F7: one entry per model call (kind, model, seconds, tokens)
         self.model_version = None
         self._last = {}  # per model: chat and embeddings have separate quotas
 
@@ -65,6 +66,7 @@ class Gemini:
 
     def choose_json(self, system, user):
         self.calls += 1
+        t0 = time.monotonic()
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
@@ -87,6 +89,11 @@ class Gemini:
         usage = data.get("usageMetadata", {})
         self.input_tokens += usage.get("promptTokenCount", 0)
         self.output_tokens += usage.get("candidatesTokenCount", 0)
+        self.call_log.append({"kind": "chat", "model": self.model_version,
+                              "seconds": round(time.monotonic() - t0, 3),
+                              "input_tokens": usage.get("promptTokenCount", 0),
+                              "output_tokens": usage.get("candidatesTokenCount", 0),
+                              "prompt_chars": len(system) + len(user)})
         try:
             text = data["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text)

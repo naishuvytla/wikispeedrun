@@ -85,6 +85,8 @@ def run_one(system, case, cache_path):
         "cache": cache.stats(),
         "events": out["events"] + ([llm.switched] if llm and llm.switched else []),
         "trace": out["trace"],
+        "model_calls_log": llm.call_log if llm else [],   # F7: per-call tokens and latency
+        "tool_calls_log": getattr(graph, "call_log", []),  # F7: per-request latency
     }
 
 

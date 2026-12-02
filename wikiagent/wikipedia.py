@@ -37,6 +37,7 @@ class WikipediaGraph:
         self.sleep = sleep
         self.requests_this_run = 0
         self.total_requests = 0
+        self.call_log = []  # F7: one entry per Wikipedia request (action, prop, seconds, status)
         self._last = 0.0
         self.touched = set()  # (kind, key) used this run, for pinning
 
@@ -66,7 +67,11 @@ class WikipediaGraph:
             self._last = time.monotonic()
             delay = None
             try:
+                t0 = time.monotonic()
                 r = self.session.get(API, params=params, timeout=20)
+                self.call_log.append({"tool": params.get("prop") or params.get("list") or params.get("action"),
+                                      "title": params.get("titles") or params.get("bltitle"),
+                                      "seconds": round(time.monotonic() - t0, 3), "status": r.status_code})
                 if r.status_code in RETRYABLE:
                     last_error = f"HTTP {r.status_code}"
                     delay = self._retry_after(r)
